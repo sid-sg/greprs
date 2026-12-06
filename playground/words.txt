@@ -1,0 +1,8 @@
+cat
+catalog
+A cat sleeps.
+Cat and dog
+concatenate
+dog
+
+cat cat

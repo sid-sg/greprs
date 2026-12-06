@@ -1,0 +1,2 @@
+valid line
+invalid byte: ÿ and cat

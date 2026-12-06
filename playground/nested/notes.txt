@@ -1,0 +1,2 @@
+Nested file with a cat.
+ERROR in nested file

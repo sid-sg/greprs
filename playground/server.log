@@ -1,0 +1,6 @@
+INFO server started
+ERROR connection failed
+warning: retrying connection
+error42 request timed out
+ERROR connection failed
+INFO server stopped

@@ -1,0 +1,6 @@
+error1
+error42
+error123
+error
+version 1.2.3
+price: $12.50
