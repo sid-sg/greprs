@@ -1,6 +1,15 @@
-use std::{env, fs};
+mod config;
+mod matcher;
+mod search;
 
-use greprs::search;
+use std::env;
+use std::error::Error;
+use std::fs::File;
+use std::io::BufReader;
+
+use config::Config;
+use matcher::RustRegexMatcher;
+use search::search;
 
 fn main() {
     let config = match Config::build(env::args()) {
@@ -11,54 +20,22 @@ fn main() {
         }
     };
 
-    println!("Searching for query: {}", config.query);
-    println!("In the file {}", config.file_path);
-
     match run(config) {
-        Ok(()) => (),
-        Err(_) => std::process::exit(2),
-    }
-}
-
-struct Config {
-    query: String,
-    file_path: String,
-}
-
-impl Config {
-    fn build(mut args: impl Iterator<Item = String>) -> Result<Config, &'static str> {
-        args.next();
-
-        let query = match args.next() {
-            Some(arg) => arg,
-            None => return Err("Didn't get a query string"),
-        };
-
-        let file_path = match args.next() {
-            Some(arg) => arg,
-            None => return Err("Didn't get a file path"),
-        };
-
-        if args.next().is_some() {
-            return Err("extra arguments are not currently supported");
-        }
-
-        Ok(Config { query, file_path })
-    }
-}
-
-fn run(config: Config) -> Result<(), std::io::Error> {
-    let contents = match fs::read_to_string(config.file_path) {
-        Ok(content) => content,
+        Ok(true) => std::process::exit(0),
+        Ok(false) => std::process::exit(1),
         Err(err) => {
-            eprintln!("Failed reading the file: {err}");
-            return Err(err);
+            eprintln!("greprs: {err}");
+            std::process::exit(2)
         }
-    };
-
-    for line in search(&config.query, &contents) {
-        println!("{line}");
     }
+}
 
-    Ok(())
+fn run(config: Config) -> Result<bool, Box<dyn Error>> {
+    let matcher = RustRegexMatcher::new(&config.query)?;
+    let file = File::open(&config.file_path)?;
+    let reader = BufReader::new(file); // 8192 bytes buffer
+
+    let found_match = search(reader, &matcher)?;
+
+    Ok(found_match)
 }
