@@ -1,6 +1,8 @@
+use std::path::PathBuf;
+
 pub(crate) struct Config {
     pub(crate) query: String,
-    pub(crate) file_path: String,
+    pub(crate) file_paths: Vec<PathBuf>,
 }
 
 impl Config {
@@ -12,15 +14,8 @@ impl Config {
             None => return Err("Didn't get a query string"),
         };
 
-        let file_path = match args.next() {
-            Some(arg) => arg,
-            None => return Err("Didn't get a file path"),
-        };
+        let file_paths = args.map(|path| PathBuf::from(path)).collect();
 
-        if args.next().is_some() {
-            return Err("extra arguments are not currently supported");
-        }
-
-        Ok(Config { query, file_path })
+        Ok(Config { query, file_paths })
     }
 }

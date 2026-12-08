@@ -5,7 +5,7 @@ mod search;
 use std::env;
 use std::error::Error;
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{self, BufReader, BufWriter, Write};
 
 use config::Config;
 use matcher::RustRegexMatcher;
@@ -32,10 +32,51 @@ fn main() {
 
 fn run(config: Config) -> Result<bool, Box<dyn Error>> {
     let matcher = RustRegexMatcher::new(&config.query)?;
-    let file = File::open(&config.file_path)?;
-    let reader = BufReader::new(file); // 8192 bytes buffer
 
-    let found_match = search(reader, &matcher)?;
+    let stdout = io::stdout();
+    let mut output = BufWriter::new(stdout.lock());
 
-    Ok(found_match)
+    if config.file_paths.is_empty() {
+        let stdin = io::stdin();
+        return Ok(search(stdin.lock(), &matcher, None, &mut output, true)?);
+    }
+
+    let show_filename = config.file_paths.len() > 1;
+    let mut found_match = false;
+    let mut had_error = false;
+
+    for path in &config.file_paths {
+        let file = match File::open(path) {
+            Ok(file) => file,
+            Err(err) => {
+                eprintln!("greprs: {}: {err}", path.display());
+                had_error = true;
+                continue;
+            }
+        };
+        let reader = BufReader::new(file);
+
+        let filename = if show_filename {
+            Some(path.as_path())
+        } else {
+            None
+        };
+
+        match search(reader, &matcher, filename, &mut output, false) {
+            Ok(true) => found_match = true,
+            Ok(false) => {}
+            Err(err) => {
+                eprintln!("greprs: {}: {err}", path.display());
+                had_error = true;
+            }
+        }
+    }
+
+    output.flush()?;
+
+    if had_error {
+        Err("one or more inputs failed".into())
+    } else {
+        Ok(found_match)
+    }
 }

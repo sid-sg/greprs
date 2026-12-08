@@ -1,13 +1,17 @@
 use std::io::{self, BufRead, Write};
+use std::path::Path;
 
 use crate::matcher::Matcher;
 
-pub(crate) fn search<R: BufRead>(mut reader: R, matcher: &impl Matcher) -> io::Result<bool> {
+pub(crate) fn search<R: BufRead>(
+    mut reader: R,
+    matcher: &impl Matcher,
+    filename: Option<&Path>,
+    output: &mut impl Write,
+    flush_each_match: bool,
+) -> io::Result<bool> {
     let mut line: Vec<u8> = Vec::new();
     let mut found_match = false;
-
-    let stdout = io::stdout();
-    let mut output = stdout.lock();
 
     loop {
         line.clear();
@@ -22,7 +26,16 @@ pub(crate) fn search<R: BufRead>(mut reader: R, matcher: &impl Matcher) -> io::R
 
         if matcher.is_match(line_content) {
             found_match = true;
+
+            if let Some(path) = filename {
+                write!(output, "{}:", path.display())?;
+            }
+
             output.write_all(&line)?;
+
+            if flush_each_match {
+                output.flush()?;
+            }
         }
     }
 
